@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0B0D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pregame</title>
+<meta name="description" content="Check your FC 27 and Fortnite ping on Wi-Fi and cable before you queue.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 1 · Start -->
+<main id="v-start" class="view narrow">
+  <header class="bar">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="8" stroke="currentColor" stroke-width="2"/><path d="M7 17h3l2-6 3 9 2-5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Pregame</span>
+    </div>
+  </header>
+
+  <section class="intro">
+    <h1>Know your ping<br>before you queue.</h1>
+    <p class="muted">A quick test of every FC 27 and Fortnite server near you, on Wi-Fi and on a cable.</p>
+  </section>
+
+  <section class="field">
+    <span class="label" id="games-label">Games</span>
+    <div class="games" role="group" aria-labelledby="games-label">
+      <button class="game" id="game-fc" aria-pressed="true">
+        <span class="game-top"><span class="tag">EA SERVERS</span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        <span class="game-name">FC 27</span>
+      </button>
+      <button class="game" id="game-fn" aria-pressed="true">
+        <span class="game-top"><span class="tag">EPIC SERVERS</span><svg class="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+        <span class="game-name">Fortnite</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="field">
+    <span class="label" id="mode-label">This device is on</span>
+    <div class="segment" role="group" aria-labelledby="mode-label">
+      <button id="mode-wifi" aria-pressed="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8.5a15 15 0 0 1 20 0"/><path d="M5 12a10 10 0 0 1 14 0"/><path d="M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1"/></svg>Wi-Fi</button>
+      <button id="mode-cable" aria-pressed="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="9" rx="1"/><path d="M9 3v3M12 3v3M15 3v3"/><path d="M12 12v9"/></svg>Cable</button>
+    </div>
+    <p class="small muted">We'll estimate the other one for you.</p>
+  </section>
+
+  <section class="field" id="recent-wrap" hidden>
+    <span class="label">Recent</span>
+    <ul class="recent" id="recent"></ul>
+  </section>
+
+  <div class="grow"></div>
+
+  <aside class="tip">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    <span>Run it from where your console sits. Wi-Fi at the sofa and Wi-Fi next to the router are two different games.</span>
+  </aside>
+
+  <button class="cta" id="go">Check my ping<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+</main>
+
+<!-- 2 · Testing -->
+<main id="v-test" class="view narrow" hidden>
+  <header class="bar">
+    <button class="icon-btn" id="t-back" aria-label="Stop and go back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <span class="mono muted small" id="t-count">Connecting…</span>
+    <span class="icon-spacer"></span>
+  </header>
+
+  <section class="live" aria-live="polite">
+    <span class="muted" id="t-label">Finding servers near you</span>
+    <div class="big"><span id="t-big">--</span><span class="unit">ms</span></div>
+  </section>
+
+  <section class="spark-wrap">
+    <div class="spark" id="t-bars" aria-hidden="true"></div>
+    <div class="spark-foot small muted"><span>Each bar is one round trip</span><span id="t-spikes"></span></div>
+  </section>
+
+  <ol class="steps">
+    <li id="s1" data-state="run"><span class="dot" aria-hidden="true"></span><span class="step-name">Connecting to servers</span><span class="mono small step-val" id="s1v"></span></li>
+    <li id="s2" data-state="wait"><span class="dot" aria-hidden="true"></span><span class="step-name">Measuring ping and jitter</span><span class="mono small step-val" id="s2v">next</span></li>
+    <li id="s3" data-state="wait"><span class="dot" aria-hidden="true"></span><span class="step-name">Working out the other estimate</span><span class="mono small step-val" id="s3v">next</span></li>
+  </ol>
+
+  <div class="grow"></div>
+
+  <p class="small muted center">Keep this screen open while it tests.</p>
+  <div class="ghost" id="t-left">Starting…</div>
+</main>
+
+<!-- 3 · Results -->
+<main id="v-res" class="view wide" hidden>
+  <header class="bar">
+    <button class="icon-btn" id="r-back" aria-label="Back to start"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <span class="small muted" id="r-when"></span>
+    <button class="icon-btn" id="r-share" aria-label="Copy results"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg></button>
+  </header>
+
+  <div class="res-grid">
+    <div class="res-side">
+      <section class="verdict">
+        <span class="chip" id="r-chip"></span>
+        <h1 id="r-head"></h1>
+        <p class="muted" id="r-sub"></p>
+      </section>
+
+      <section class="card" id="r-stab">
+        <h2 class="card-title">Stability <span class="small muted" id="r-stab-on"></span></h2>
+        <div class="stats">
+          <div><span class="small muted">Jitter</span><span class="mono stat" id="st-jit"></span><span class="small muted" id="st-jit2"></span></div>
+          <div><span class="small muted">Spikes</span><span class="mono stat" id="st-spk"></span><span class="small muted" id="st-spk2"></span></div>
+          <div><span class="small muted">Dropped</span><span class="mono stat" id="st-drop"></span><span class="small muted">of packets</span></div>
+        </div>
+        <p class="advice" id="st-advice"></p>
+      </section>
+
+      <aside class="note">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span id="r-note">These are estimates, not the game's own number. In-game ping usually lands within about 10 ms of them. Each city is tested through a public speed-test server there, using the quickest route found.</span>
+      </aside>
+
+      <div class="actions">
+        <button class="cta small-cta" id="r-again">Test again</button>
+        <button class="btn" id="r-copy">Copy results</button>
+      </div>
+      <p class="small muted center" id="r-copied" role="status"></p>
+    </div>
+
+    <div class="res-main">
+      <section class="card servers" id="c-fc">
+        <div class="card-head"><h2>FC 27</h2><span class="small muted" id="c-fc-sub">EA servers</span></div>
+        <div class="row head"><span>Server</span><span id="c-fc-h1">Wi-Fi</span><span id="c-fc-h2">Cable</span></div>
+        <div id="c-fc-rows"></div>
+        <button class="more" id="c-fc-more" aria-expanded="false"></button>
+      </section>
+
+      <section class="card servers" id="c-fn">
+        <div class="card-head"><h2>Fortnite</h2><span class="small muted">Epic servers</span></div>
+        <div class="row head"><span>Server</span><span id="c-fn-h1">Wi-Fi</span><span id="c-fn-h2">Cable</span></div>
+        <div id="c-fn-rows"></div>
+        <button class="more" id="c-fn-more" aria-expanded="false"></button>
+        <p class="small muted card-foot" id="c-fn-note" hidden>Fortnite has no servers in Africa, so West Africa plays on Europe.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="servers.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
