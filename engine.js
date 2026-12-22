@@ -124,7 +124,7 @@ const PingEngine = (() => {
       // Spikes pull the average up; a cable has far fewer of them, so part of that pull counts too.
       const spread = st.median - st.min;
       const cost = Math.min(40, 1.5 + 0.6 * spread + 0.3 * Math.max(0, st.mean - st.median));
-      const cable = Math.max(st.min + 0.5, st.median - cost);
+      const cable = Math.min(st.median, Math.max(st.min + 0.5, st.median - cost));
       return { wifi: st.median, cable, wifiCost: st.median - cable, wifiJitter: st.jitter, cableJitter: Math.max(0.5, st.jitter * 0.3) };
     }
     return { cable: st.median, wifi: st.median + 5, wifiLow: st.median + 3, wifiHigh: st.median + 12, wifiCost: 5,
