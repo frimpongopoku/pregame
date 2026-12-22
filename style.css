@@ -96,12 +96,12 @@ h1, h2, p { margin: 0; }
 .segment button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
 .recent { list-style: none; margin: 0; padding: 0; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
-.recent li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: 14px; }
+.recent li { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; font-size: 14px; }
 .recent li + li { border-top: 1px solid var(--line); }
 .recent .when { color: var(--muted); }
-.recent .vals { color: var(--ink-2); text-align: right; }
+.recent .vals { color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .recent b { font-family: var(--mono); font-weight: 700; color: var(--ink); margin-left: 4px; }
-.recent .when { flex: none; }
+.recent .when { font-size: 13px; }
 
 .tip, .note {
   display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px;
@@ -235,6 +235,52 @@ h1, h2, p { margin: 0; }
   .res-main { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ISP + resume */
+.isp {
+  color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  padding: 6px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%;
+}
+.resume {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left;
+  padding: 14px 16px; border-radius: 14px; border: 1px solid var(--lime-line); background: var(--lime-bg);
+  font-size: 14px; line-height: 1.45; transition: transform 160ms var(--ease-out);
+}
+.resume b { color: var(--ink); font-weight: 600; }
+.resume svg { color: var(--lime); flex: none; }
+.resume:active { transform: scale(0.98); }
+
+/* Calibration */
+.cal { gap: 14px; }
+.cal .card-head { padding: 0; }
+.cal-intro { font-size: 14px; line-height: 1.45; }
+#cal-form { display: flex; flex-direction: column; gap: 16px; }
+.cal-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.f { display: flex; flex-direction: column; gap: 8px; }
+.cal .segment button { height: 40px; font-size: 14px; }
+select, .num {
+  height: 48px; border-radius: 12px; border: 1px solid var(--line); background-color: var(--bg); color: var(--ink);
+  font: 16px 'Space Grotesk', system-ui, sans-serif; width: 100%;
+}
+select {
+  -webkit-appearance: none; appearance: none; padding: 0 40px 0 14px;
+  background: var(--bg) no-repeat right 14px center / 16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239AA0A8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+.num { display: flex; align-items: center; padding: 0 14px; gap: 8px; }
+.num input {
+  flex: 1; height: 100%; border: 0; background: transparent; color: var(--ink); outline: none;
+  font: 700 18px var(--mono); -moz-appearance: textfield;
+}
+.num input::-webkit-outer-spin-button, .num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.num input::placeholder { color: var(--muted); font-weight: 500; }
+.num:focus-within, select:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.cal-msg:empty { display: none; }
+.cal-msg.ok { color: var(--lime); }
+.cal-msg.err { color: var(--orange); }
+.cal-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 12px; }
+.link { border: 0; background: transparent; color: var(--muted); font-size: 13px; min-height: 44px; padding: 0 4px; text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 560px) { .cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) { .res-main .cal { grid-column: 1 / -1; } }
+
 @media (hover: hover) and (pointer: fine) {
   .btn:hover, .icon-btn:hover { border-color: var(--off); }
   .more:hover { color: var(--ink); }
@@ -243,6 +289,6 @@ h1, h2, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .view { animation: fade 160ms ease; }
   .steps li[data-state="run"] .dot { animation: none; border-right-color: var(--lime); opacity: 0.6; }
-  .cta:active, .btn:active, .icon-btn:active, .game:active, .segment button:active, .more:active { transform: none; }
+  .cta:active, .btn:active, .icon-btn:active, .game:active, .segment button:active, .more:active, .resume:active { transform: none; }
   @keyframes fade { from { opacity: 0; } }
 }

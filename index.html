@@ -24,6 +24,7 @@
       <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="8" stroke="currentColor" stroke-width="2"/><path d="M7 17h3l2-6 3 9 2-5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <span>Pregame</span>
     </div>
+    <span class="isp small" id="isp" hidden></span>
   </header>
 
   <section class="intro">
@@ -62,6 +63,11 @@
   </section>
 
   <div class="grow"></div>
+
+  <button class="resume" id="resume" hidden>
+    <span><b>Played since your last test?</b><br><span class="muted">Add the ping the game showed so Pregame matches it.</span></span>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
 
   <aside class="tip">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
@@ -154,12 +160,46 @@
         <button class="more" id="c-fn-more" aria-expanded="false"></button>
         <p class="small muted card-foot" id="c-fn-note" hidden>Fortnite has no servers in Africa, so West Africa plays on Europe.</p>
       </section>
+
+      <section class="card cal" id="c-cal">
+        <div class="card-head"><h2>Match the game</h2></div>
+        <p class="cal-intro muted">Played a match? Enter the ping the game showed and Pregame will line its numbers up with it.</p>
+        <form id="cal-form" novalidate>
+          <div class="cal-grid">
+            <div class="f" id="cal-games">
+              <span class="label" id="cal-game-l">Game</span>
+              <div class="segment" role="group" aria-labelledby="cal-game-l">
+                <button type="button" id="cal-g-fc" aria-pressed="true">FC 27</button>
+                <button type="button" id="cal-g-fn" aria-pressed="false">Fortnite</button>
+              </div>
+            </div>
+            <div class="f">
+              <span class="label" id="cal-conn-l">Console was on</span>
+              <div class="segment" role="group" aria-labelledby="cal-conn-l">
+                <button type="button" id="cal-c-wifi" aria-pressed="true">Wi-Fi</button>
+                <button type="button" id="cal-c-cable" aria-pressed="false">Cable</button>
+              </div>
+            </div>
+            <label class="f" for="cal-server"><span class="label">Server it put you on</span>
+              <select id="cal-server"></select>
+            </label>
+            <label class="f" for="cal-ping"><span class="label">Ping the game showed</span>
+              <span class="num"><input id="cal-ping" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="e.g. 18" autocomplete="off"><span class="muted">ms</span></span>
+            </label>
+          </div>
+          <button class="cta small-cta" type="submit">Save match</button>
+        </form>
+        <p class="small cal-msg" id="cal-msg" role="status"></p>
+        <div class="cal-foot"><span class="small muted" id="cal-sum"></span><button type="button" class="link" id="cal-reset" hidden>Clear matches</button></div>
+      </section>
     </div>
   </div>
 </main>
 
 <script src="servers.js"></script>
 <script src="engine.js"></script>
+<script src="isp.js"></script>
+<script src="calibrate.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
