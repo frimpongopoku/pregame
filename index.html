@@ -146,6 +146,13 @@
     </div>
 
     <div class="res-main">
+      <div class="view-toggle" id="view-wrap" hidden>
+        <div class="segment" role="group" aria-label="Which numbers to show">
+          <button type="button" id="view-game" aria-pressed="true">In-game prediction</button>
+          <button type="button" id="view-app" aria-pressed="false">App measured</button>
+        </div>
+      </div>
+
       <section class="card servers" id="c-fc">
         <div class="card-head"><h2>FC 27</h2><span class="small muted" id="c-fc-sub">EA servers</span></div>
         <div class="row head"><span>Server</span><span id="c-fc-h1">Wi-Fi</span><span id="c-fc-h2">Cable</span></div>
@@ -154,7 +161,7 @@
       </section>
 
       <section class="card servers" id="c-fn">
-        <div class="card-head"><h2>Fortnite</h2><span class="small muted">Epic servers</span></div>
+        <div class="card-head"><h2>Fortnite</h2><span class="small muted" id="c-fn-sub">Epic servers</span></div>
         <div class="row head"><span>Server</span><span id="c-fn-h1">Wi-Fi</span><span id="c-fn-h2">Cable</span></div>
         <div id="c-fn-rows"></div>
         <button class="more" id="c-fn-more" aria-expanded="false"></button>
@@ -162,8 +169,9 @@
       </section>
 
       <section class="card cal" id="c-cal">
-        <div class="card-head"><h2>Match the game</h2></div>
-        <p class="cal-intro muted">Played a match? Enter the ping the game showed and Pregame will line its numbers up with it.</p>
+        <div class="card-head"><h2>Teach it your real ping</h2></div>
+        <p class="cal-intro muted">After a match, log the ping the game showed. Once a game has 3 matches, Pregame learns how its numbers relate to the game's and starts predicting the in-game ping. Its own measurements never change.</p>
+        <ul class="models" id="cal-models"></ul>
         <form id="cal-form" novalidate>
           <div class="cal-grid">
             <div class="f" id="cal-games">
@@ -187,10 +195,21 @@
               <span class="num"><input id="cal-ping" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="e.g. 18" autocomplete="off"><span class="muted">ms</span></span>
             </label>
           </div>
-          <button class="cta small-cta" type="submit">Save match</button>
+          <div class="suspect" id="cal-suspect" hidden>
+            <p id="cal-suspect-text"></p>
+            <div class="suspect-btns">
+              <button type="button" class="btn" id="cal-yes"></button>
+              <button type="button" class="btn" id="cal-no"></button>
+            </div>
+          </div>
+          <button class="cta small-cta" type="submit">Log match</button>
         </form>
         <p class="small cal-msg" id="cal-msg" role="status"></p>
-        <div class="cal-foot"><span class="small muted" id="cal-sum"></span><button type="button" class="link" id="cal-reset" hidden>Clear matches</button></div>
+        <div class="log-wrap" id="cal-log-wrap" hidden>
+          <div class="log-head"><span class="label">Logged matches</span><button type="button" class="link" id="cal-reset">Delete all</button></div>
+          <ul class="log" id="cal-log"></ul>
+          <p class="small muted" id="cal-log-more"></p>
+        </div>
       </section>
     </div>
   </div>

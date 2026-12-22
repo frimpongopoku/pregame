@@ -1,47 +1,67 @@
-// Calibration: you tell Pregame what ping the game actually showed, and it shifts its numbers to match.
+// Learning the game's real ping from matches you log.
 //
-// Each saved match is { t, game, mode, conn, city, ours, real, isp }:
-//   mode = how this device was connected for the test, conn = how the console was connected for the match,
-//   ours = Pregame's own figure for that server and connection before any adjustment.
-// Two kinds of correction come out of them:
-//   game offset    — same connection for both: the gap between Pregame and the game itself (one per game).
-//   estimate offset — different connections: how far off the Wi-Fi/cable estimate was (one per direction).
-// The last 5 matches count, and matches on the same internet provider are preferred when there are any.
+// Every logged match is one data point: x = what Pregame measured for that server and connection,
+// y = the ping the game showed. Nothing is predicted until a game has MIN points. Then Pregame fits
+//     in-game ≈ a × app + b
+// with Theil–Sen (the median of the slopes between every pair of points, then the median intercept),
+// which one strange match can't drag around the way an average would. Points measured on different
+// networks are what spread x out and make the slope learnable. While every point sits at about the
+// same app value there is no slope to learn yet, so a is held at 1 until the spread is there.
+// Matches on the same internet provider are used when there are enough of them, otherwise all.
 
 const Calibration = (() => {
-  const KEEP = 5;
-  const LIMIT = 60;
-  const clamp = (v) => Math.max(-LIMIT, Math.min(LIMIT, v));
+  const MIN = 3;
+  const SPREAD = 10;   // two points must be at least this many ms apart (app side) to say anything about slope
   const median = (xs) => {
-    const s = xs.slice().sort((a, b) => a - b);
+    const s = xs.slice().sort((p, q) => p - q);
     const m = s.length >> 1;
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-  // entries are newest first
-  function pick(entries, test, isp) {
-    const all = entries.filter(test);
+  function fit(entries, game, isp) {
+    const all = entries.filter((e) => e.game === game);
     const mine = isp ? all.filter((e) => e.isp === isp) : [];
-    return (mine.length ? mine : all).slice(0, KEEP);
+    const pts = mine.length >= MIN ? mine : all;
+    const scope = pts === mine ? 'isp' : 'all';
+    const n = pts.length;
+    if (n < MIN) return { ready: false, n, need: MIN - n };
+
+    const slopes = [];
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const dx = pts[j].ours - pts[i].ours;
+        if (Math.abs(dx) >= SPREAD) slopes.push((pts[j].real - pts[i].real) / dx);
+      }
+    }
+    const learnedSlope = slopes.length >= 2;
+    const a = learnedSlope ? clamp(median(slopes), 0.5, 2.5) : 1;
+    const b = median(pts.map((p) => p.real - a * p.ours));
+    const misses = pts.map((p) => Math.abs(p.real - (a * p.ours + b)));
+    const err = Math.max(3, 1.4826 * median(misses));
+    const xs = pts.map((p) => p.ours);
+    const lo = Math.min(...xs), hi = Math.max(...xs);
+    const typical = median(pts.map((p) => p.real));
+    const confident = err <= Math.max(8, 0.15 * typical);
+
+    // Error grows the further a server sits outside the app values it has seen.
+    const errAt = (x) => err + 0.2 * Math.max(0, lo - x, x - hi) * (learnedSlope ? 1 : 1.5);
+    const predict = (x) => Math.max(1, a * x + b);
+    return { ready: true, n, scope, a, b, err, lo, hi, learnedSlope, confident, predict, errAt };
   }
 
-  function offsets(entries, isp) {
-    const game = {}, gameN = {}, est = {}, estN = {};
-    for (const g of ['fc', 'fn']) {
-      const p = pick(entries, (e) => e.game === g && e.conn === e.mode, isp);
-      game[g] = p.length ? clamp(median(p.map((e) => e.real - e.ours))) : 0;
-      gameN[g] = p.length;
+  // A logged ping far from the chosen server but close to another one probably came from that other one.
+  function suspect(real, chosen, others) {
+    if (Math.abs(real - chosen.ours) <= Math.max(25, 0.4 * real)) return null;
+    let best = null;
+    for (const o of others) {
+      const d = Math.abs(real - o.ours);
+      if (d <= Math.max(15, 0.2 * real) && (!best || d < best.d)) best = { ...o, d };
     }
-    for (const k of ['wifi>cable', 'cable>wifi']) {
-      const [m, c] = k.split('>');
-      const p = pick(entries, (e) => e.mode === m && e.conn === c, isp);
-      est[k] = p.length ? clamp(median(p.map((e) => e.real - e.ours - game[e.game]))) : 0;
-      estN[k] = p.length;
-    }
-    return { game, gameN, est, estN };
+    return best;
   }
 
-  return { offsets };
+  return { fit, suspect, MIN };
 })();
 
 if (typeof module !== 'undefined') module.exports = Calibration;

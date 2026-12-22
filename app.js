@@ -193,31 +193,31 @@
     res = { t: Date.now(), mode, isp: isp && isp.name, ispCity: isp && isp.city, games: { ...games }, fc, fn };
     store.set('last', res);
     expanded.fc = expanded.fn = false;
-    cal.game = null;
+    cal.game = null; cal.conn = null; cal.pending = null;
+    $('cal-msg').textContent = '';
     renderResults();
     show('v-res');
 
-    const off = offsets();
     const hist = store.get('history', []);
     hist.unshift({
       t: res.t, mode, isp: res.isp,
-      fc: fc[0] && fc[0].stats ? { city: fc[0].city, ms: shown('fc', fc[0].stats, mode, off) } : null,
-      fn: fn[0] && fn[0].stats ? { place: fn[0].place, ms: shown('fn', fn[0].stats, mode, off) } : null,
+      fc: fc[0] && fc[0].stats ? { city: fc[0].city, ms: fc[0].stats.median } : null,
+      fn: fn[0] && fn[0].stats ? { place: fn[0].place, ms: fn[0].stats.median } : null,
     });
     store.set('history', hist.slice(0, 12));
   }
 
-  const other = (c) => (c === 'wifi' ? 'cable' : 'wifi');
-  const offsets = () => Calibration.offsets(store.get('cal', []), res && res.isp);
+  // 'game' shows the in-game prediction once a game has enough logged matches; 'app' shows what Pregame measured.
+  let view = store.get('view', 'game');
+  const entries = () => store.get('cal', []);
+  const modelsFor = () => ({ fc: Calibration.fit(entries(), 'fc', res && res.isp), fn: Calibration.fit(entries(), 'fn', res && res.isp) });
 
-  // Pregame's own figure for a server on a connection, before calibration.
+  // Pregame's own figure for a server on a connection. Never changed by logged matches.
   const raw = (stats, conn) => PingEngine.estimate(stats, res.mode)[conn];
-
-  // The figure shown: own figure, moved by what your real matches taught it.
-  function shown(game, stats, conn, off) {
-    let v = raw(stats, conn) + off.game[game];
-    if (conn !== res.mode) v += off.est[`${res.mode}>${conn}`];
-    return Math.max(1, v);
+  const predicting = (g, models) => view === 'game' && models[g].ready;
+  function shown(g, stats, conn, models) {
+    const v = raw(stats, conn);
+    return predicting(g, models) ? models[g].predict(v) : v;
   }
 
   // ---------- results view ----------
@@ -226,14 +226,19 @@
   const expanded = { fc: false, fn: false };
 
   function renderResults() {
-    const off = offsets();
+    const models = modelsFor();
     const m = res.mode;
     const fcTop = res.fc[0] && res.fc[0].stats ? res.fc[0] : null;
     const fnTop = res.fn[0] && res.fn[0].stats ? res.fn[0] : null;
-    const fcMs = fcTop && shown('fc', fcTop.stats, m, off);
-    const fnMs = fnTop && shown('fn', fnTop.stats, m, off);
+    const fcMs = fcTop && shown('fc', fcTop.stats, m, models);
+    const fnMs = fnTop && shown('fn', fnTop.stats, m, models);
 
     $('r-when').textContent = [`Tested on ${m === 'wifi' ? 'Wi-Fi' : 'a cable'}`, res.isp, when(res.t)].filter(Boolean).join(' · ');
+
+    const anyModel = (res.games.fc && models.fc.ready) || (res.games.fn && models.fn.ready);
+    $('view-wrap').hidden = !anyModel;
+    $('view-game').setAttribute('aria-pressed', view === 'game');
+    $('view-app').setAttribute('aria-pressed', view === 'app');
 
     const head = [];
     if (fcTop) head.push(`FC 27 is ${WORD[tier(fcMs)]} through ${fcTop.city}.`);
@@ -258,7 +263,7 @@
       const est = PingEngine.estimate(st, m);
       let sub = 'Every nearby server, tested at once, lowest ping first. ';
       if (m === 'wifi') {
-        const cost = Math.max(1, ms(shown(focus === fcTop ? 'fc' : 'fn', st, 'wifi', off) - shown(focus === fcTop ? 'fc' : 'fn', st, 'cable', off)));
+        const cost = Math.max(1, ms(est.wifi - est.cable));
         sub += `Your Wi-Fi adds about ${cost} ms` + (st.spikes ? ' and causes most of your lag spikes.' : '.');
       } else {
         sub += 'On Wi-Fi, expect about 3 to 12 ms more, depending on signal.';
@@ -284,31 +289,41 @@
       $('c-cal').hidden = false;
     }
 
+    const cardSub = (g, plain) => {
+      const md = models[g];
+      if (predicting(g, models)) return `In-game prediction · ±${ms(md.err)} ms`;
+      if (!md.ready && md.n) return `${plain} · learning, ${md.n} of ${Calibration.MIN} matches`;
+      return plain;
+    };
     $('c-fc').hidden = !res.games.fc;
-    $('c-fc-sub').textContent = `EA servers · ${res.fc.length} cities`;
-    renderRows('fc', res.fc.map((r) => ({ stats: r.stats, name: r.city, sub: '' })), off);
+    $('c-fc-sub').textContent = cardSub('fc', `EA servers · ${res.fc.length} cities`);
+    renderRows('fc', res.fc.map((r) => ({ stats: r.stats, name: r.city, sub: '' })), models);
     $('c-fn').hidden = !res.games.fn;
-    renderRows('fn', res.fn.map((f) => ({ stats: f.stats, name: f.place, sub: f.region })), off);
+    $('c-fn-sub').textContent = cardSub('fn', 'Epic servers');
+    renderRows('fn', res.fn.map((f) => ({ stats: f.stats, name: f.place, sub: f.region })), models);
     $('c-fn-note').hidden = !(fcTop && AFRICA.includes(fcTop.city));
 
-    const n = (off.gameN.fc || 0) + (off.gameN.fn || 0) + (off.estN['wifi>cable'] || 0) + (off.estN['cable>wifi'] || 0);
-    $('r-note').textContent = n
-      ? `Adjusted to match your real matches${res.isp ? ' on ' + res.isp : ''}. Each city is tested through a public speed-test server there, using the quickest route found.`
-      : "These are estimates, not the game's own number. In-game ping usually lands within about 10 ms of them. Add a real match below to make them line up. Each city is tested through a public speed-test server there, using the quickest route found.";
+    const predictingAny = ['fc', 'fn'].some((g) => res.games[g] && predicting(g, models));
+    $('r-note').textContent = predictingAny
+      ? 'In-game numbers are predicted from the matches you logged; faded ones are further from anything you have logged, so trust them less. Switch to "App measured" to see what Pregame itself measured.'
+      : "These are Pregame's own measurements, not the game's number. Log a few real matches below and it will learn to predict what the game shows. Each city is tested through a public speed-test server there, using the quickest route found.";
 
-    renderCal(off);
+    renderCal(models);
   }
 
-  function renderRows(g, items, off) {
+  function renderRows(g, items, models) {
     const limit = expanded[g] ? items.length : SHOW[g];
+    const pred = predicting(g, models);
     $(`c-${g}-rows`).innerHTML = items.slice(0, limit).map((it, i) => {
       if (!it.stats) {
         return `<div class="row dead"><span class="name"><span class="city">${esc(it.name)}</span>${it.sub ? `<span class="sub">${esc(it.sub)}</span>` : ''}</span><span>–</span><span>none</span></div>`;
       }
       const best = i === 0;
       const cell = (conn) => {
-        const v = ms(shown(g, it.stats, conn, off));
-        return conn === res.mode ? `<span class="meas">${v}</span>` : `<span class="est">~${v}</span>`;
+        const r = raw(it.stats, conn);
+        const v = ms(shown(g, it.stats, conn, models));
+        const unsure = pred && models[g].errAt(r) > 15 ? ' unsure' : '';
+        return conn === res.mode ? `<span class="meas${unsure}">${v}</span>` : `<span class="est${unsure}">~${v}</span>`;
       };
       const subText = [it.sub, best ? (it.sub ? 'likely pick' : 'Lowest ping, so the likely pick') : ''].filter(Boolean).join(' · ');
       const sub = subText ? `<span class="sub">${esc(subText)}</span>` : '';
@@ -320,10 +335,11 @@
     more.innerHTML = `${expanded[g] ? 'Show fewer' : `Show all ${items.length}`}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
   }
 
-  // ---------- calibration card ----------
-  const cal = { game: null, conn: null, armReset: false };
+  // ---------- logging real matches ----------
+  const cal = { game: null, conn: null, armReset: false, pending: null };
+  const serverLabel = (g, r) => (g === 'fc' ? r.city : `${r.place} (${r.region})`);
 
-  function renderCal(off) {
+  function renderCal(models) {
     const avail = ['fc', 'fn'].filter((g) => res.games[g] && res[g].some((r) => r.stats));
     if (!avail.includes(cal.game)) cal.game = avail[0] || 'fc';
     if (!cal.conn) cal.conn = res.mode;
@@ -337,21 +353,42 @@
     const sel = $('cal-server');
     const keep = sel.dataset.game === cal.game ? sel.value : null;
     sel.dataset.game = cal.game;
-    sel.innerHTML = res[cal.game].filter((r) => r.stats).map((r) => {
-      const label = cal.game === 'fc' ? r.city : `${r.place} (${r.region})`;
-      return `<option value="${esc(r.city)}">${esc(label)}</option>`;
-    }).join('');
+    sel.innerHTML = res[cal.game].filter((r) => r.stats).map((r) =>
+      `<option value="${esc(r.city)}">${esc(serverLabel(cal.game, r))} · app ${ms(raw(r.stats, cal.conn))} ms</option>`).join('');
     if (keep) sel.value = keep;
 
-    const bits = ['fc', 'fn'].filter((g) => res.games[g]).map((g) =>
-      off.gameN[g] ? `${GAME_NAME[g]} ${signed(off.game[g])} ms` : `${GAME_NAME[g]} not matched yet`);
-    const otherConn = other(res.mode);
-    const ek = `${res.mode}>${otherConn}`;
-    if (off.estN[ek]) bits.push(`${otherConn === 'cable' ? 'Cable' : 'Wi-Fi'} estimate ${signed(off.est[ek])} ms`);
-    $('cal-sum').textContent = bits.join(' · ');
-    const any = store.get('cal', []).length > 0;
-    $('cal-reset').hidden = !any;
-    $('cal-reset').textContent = cal.armReset ? 'Tap again to clear' : 'Clear matches';
+    // What has been learned so far, per game
+    $('cal-models').innerHTML = ['fc', 'fn'].filter((g) => res.games[g]).map((g) => {
+      const md = models[g];
+      if (!md.ready) {
+        const dots = Array.from({ length: Calibration.MIN }, (_, i) => `<i class="${i < md.n ? 'on' : ''}"></i>`).join('');
+        return `<li><span class="mname">${GAME_NAME[g]}</span><span class="mtext">Learning: ${md.n} of ${Calibration.MIN} matches logged. Predictions start at ${Calibration.MIN}.</span><span class="dots" aria-hidden="true">${dots}</span></li>`;
+      }
+      const sign = md.b >= 0 ? '+' : '−';
+      const bits = [`In-game ≈ ${md.a.toFixed(2)} × app ${sign} ${Math.abs(ms(md.b))} ms`, `typical miss ±${ms(md.err)} ms`, `${md.n} matches${md.scope === 'isp' && res.isp ? ' on ' + esc(res.isp) : ''}`];
+      const tips = [];
+      if (!md.learnedSlope) tips.push('All your matches sit at about the same ping, so it can only learn the gap, not the ratio yet. Log matches on other networks or servers.');
+      if (!md.confident) tips.push('Your matches disagree with each other a lot. Check the server for each one, or log a few more.');
+      return `<li><span class="mname">${GAME_NAME[g]}</span><span class="mtext">${bits.join(' · ')}${tips.length ? `<span class="mtip">${tips.join(' ')}</span>` : ''}</span></li>`;
+    }).join('');
+
+    // The matches themselves, newest first, each removable
+    const list = entries();
+    $('cal-log-wrap').hidden = !list.length;
+    $('cal-log').innerHTML = list.slice(0, 10).map((e) => {
+      const meta = [`app ${ms(e.ours)} → game ${ms(e.real)}`, e.conn === 'wifi' ? 'Wi-Fi' : 'cable', e.isp, when(e.t)].filter(Boolean).map(esc).join(' · ');
+      return `<li><span><span class="lname">${GAME_NAME[e.game] || ''} · ${esc(e.city)}</span><span class="small muted">${meta}</span></span><button type="button" class="x" data-t="${e.t}" aria-label="Delete this match"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>`;
+    }).join('');
+    $('cal-log-more').textContent = list.length > 10 ? `And ${list.length - 10} older.` : '';
+    $('cal-reset').textContent = cal.armReset ? 'Tap again to delete all' : 'Delete all';
+
+    const p = cal.pending;
+    $('cal-suspect').hidden = !p;
+    if (p) {
+      $('cal-suspect-text').textContent = `${p.real} ms is far from ${p.chosenName} (app ${ms(p.chosenOurs)} ms) but close to ${p.alt.name} (app ${ms(p.alt.ours)} ms). The game may have put you on ${p.alt.name}.`;
+      $('cal-yes').textContent = `Yes, log it as ${p.alt.name}`;
+      $('cal-no').textContent = `No, it was ${p.chosenName}`;
+    }
   }
 
   function saveCal(e) {
@@ -364,30 +401,53 @@
       $('cal-ping').focus();
       return;
     }
-    const city = $('cal-server').value;
-    const row = res[cal.game].find((r) => r.city === city && r.stats);
+    const g = cal.game, conn = cal.conn;
+    const rows = res[g].filter((r) => r.stats);
+    const row = rows.find((r) => r.city === $('cal-server').value);
     if (!row) return;
-    const entry = { t: Date.now(), game: cal.game, mode: res.mode, conn: cal.conn, city, ours: raw(row.stats, cal.conn), real, isp: res.isp || null };
-    const list = store.get('cal', []);
-    list.unshift(entry);
-    store.set('cal', list.slice(0, 40));
+    const others = rows.filter((r) => r !== row).map((r) => ({ city: r.city, name: serverLabel(g, r), ours: raw(r.stats, conn) }));
+    const alt = Calibration.suspect(real, { ours: raw(row.stats, conn) }, others);
+    if (alt) {
+      cal.pending = { g, conn, real, city: row.city, chosenName: serverLabel(g, row), chosenOurs: raw(row.stats, conn), alt };
+      msg.textContent = '';
+      renderCal(modelsFor());
+      $('cal-yes').focus();
+      return;
+    }
+    commit(g, conn, row.city, real);
+  }
 
-    const off = offsets();
-    $('cal-ping').value = '';
-    msg.className = 'small cal-msg ok';
-    msg.textContent = cal.conn === res.mode
-      ? `Saved. ${GAME_NAME[cal.game]} numbers now shift ${signed(off.game[cal.game])} ms to match the game.`
-      : `Saved. ${cal.conn === 'cable' ? 'Cable' : 'Wi-Fi'} estimates now shift ${signed(off.est[`${res.mode}>${cal.conn}`])} ms.`;
+  function commit(g, conn, city, real) {
+    const row = res[g].find((r) => r.city === city && r.stats);
+    if (!row) return;
+    const list = entries();
+    list.unshift({ t: Date.now(), game: g, mode: res.mode, conn, city, ours: raw(row.stats, conn), real, isp: res.isp || null });
+    store.set('cal', list.slice(0, 60));
+    cal.pending = null;
     cal.armReset = false;
+    $('cal-ping').value = '';
+    const md = modelsFor()[g];
+    const msg = $('cal-msg');
+    msg.className = 'small cal-msg ok';
+    msg.textContent = md.ready
+      ? `Logged. ${GAME_NAME[g]} predictions now use ${md.n} matches.`
+      : `Logged. ${md.need} more ${GAME_NAME[g]} match${md.need === 1 ? '' : 'es'} and Pregame starts predicting.`;
+    renderResults();
+  }
+
+  function deleteEntry(t) {
+    store.set('cal', entries().filter((e) => String(e.t) !== String(t)));
+    $('cal-msg').className = 'small cal-msg ok';
+    $('cal-msg').textContent = 'Deleted that match.';
     renderResults();
   }
 
   function resetCal() {
-    if (!cal.armReset) { cal.armReset = true; renderCal(offsets()); return; }
+    if (!cal.armReset) { cal.armReset = true; renderCal(modelsFor()); return; }
     store.set('cal', []);
     cal.armReset = false;
     $('cal-msg').className = 'small cal-msg ok';
-    $('cal-msg').textContent = 'Cleared. Numbers are back to Pregame’s own.';
+    $('cal-msg').textContent = 'All logged matches deleted.';
     renderResults();
   }
 
@@ -395,7 +455,8 @@
     const saved = store.get('last', null);
     if (!saved) return;
     res = saved;
-    cal.game = null; cal.conn = null;
+    cal.game = null; cal.conn = null; cal.pending = null;
+    $('cal-msg').textContent = '';
     expanded.fc = expanded.fn = false;
     renderResults();
     show('v-res');
@@ -407,16 +468,13 @@
   // ---------- copy ----------
   function summary() {
     if (!res) return '';
-    const off = offsets();
+    const models = modelsFor();
     const lines = [['Pregame', res.mode === 'wifi' ? 'Wi-Fi' : 'Cable', res.isp, when(res.t)].filter(Boolean).join(' · ')];
-    const fmt = (g, s) => (s ? `${ms(shown(g, s, 'wifi', off))} ms Wi-Fi / ${ms(shown(g, s, 'cable', off))} ms cable` : 'no answer');
-    if (res.fc.length) {
-      lines.push('', 'FC 27');
-      res.fc.slice(0, 6).forEach((r) => lines.push(`  ${r.city}: ${fmt('fc', r.stats)}`));
-    }
-    if (res.fn.length) {
-      lines.push('', 'Fortnite');
-      res.fn.slice(0, 5).forEach((f) => lines.push(`  ${f.place} (${f.region}): ${fmt('fn', f.stats)}`));
+    const fmt = (g, s) => (s ? `${ms(shown(g, s, 'wifi', models))} ms Wi-Fi / ${ms(shown(g, s, 'cable', models))} ms cable` : 'no answer');
+    for (const g of ['fc', 'fn']) {
+      if (!res[g].length) continue;
+      lines.push('', GAME_NAME[g] + (predicting(g, models) ? ' (in-game prediction)' : ''));
+      res[g].slice(0, g === 'fc' ? 6 : 5).forEach((r) => lines.push(`  ${g === 'fc' ? r.city : `${r.place} (${r.region})`}: ${fmt(g, r.stats)}`));
     }
     return lines.join('\n');
   }
@@ -440,13 +498,19 @@
   $('r-again').addEventListener('click', startTest);
   $('r-copy').addEventListener('click', copy);
   $('r-share').addEventListener('click', copy);
+  $('view-game').addEventListener('click', () => { view = 'game'; store.set('view', view); renderResults(); });
+  $('view-app').addEventListener('click', () => { view = 'app'; store.set('view', view); renderResults(); });
   for (const g of ['fc', 'fn']) {
     $(`c-${g}-more`).addEventListener('click', () => { expanded[g] = !expanded[g]; renderResults(); });
-    $(`cal-g-${g}`).addEventListener('click', () => { cal.game = g; renderCal(offsets()); });
+    $(`cal-g-${g}`).addEventListener('click', () => { cal.game = g; cal.pending = null; renderCal(modelsFor()); });
   }
-  $('cal-c-wifi').addEventListener('click', () => { cal.conn = 'wifi'; renderCal(offsets()); });
-  $('cal-c-cable').addEventListener('click', () => { cal.conn = 'cable'; renderCal(offsets()); });
+  $('cal-c-wifi').addEventListener('click', () => { cal.conn = 'wifi'; cal.pending = null; renderCal(modelsFor()); });
+  $('cal-c-cable').addEventListener('click', () => { cal.conn = 'cable'; cal.pending = null; renderCal(modelsFor()); });
+  $('cal-server').addEventListener('change', () => { cal.pending = null; renderCal(modelsFor()); });
   $('cal-form').addEventListener('submit', saveCal);
+  $('cal-yes').addEventListener('click', () => { const p = cal.pending; if (p) commit(p.g, p.conn, p.alt.city, p.real); });
+  $('cal-no').addEventListener('click', () => { const p = cal.pending; if (p) commit(p.g, p.conn, p.city, p.real); });
+  $('cal-log').addEventListener('click', (e) => { const b = e.target.closest('.x'); if (b) deleteEntry(b.dataset.t); });
   $('cal-reset').addEventListener('click', resetCal);
 
   paintStart();
